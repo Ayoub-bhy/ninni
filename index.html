@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14182b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Ninni</title>
+<style>
+:root{--bg:#14182b;--card:#1e2440;--line:#2c3458;--text:#eef0f8;--muted:#9aa3c7;--accent:#ff9a7a;--ok:#5fd3a2;--urgent:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif;padding:16px 16px 96px;max-width:560px;margin:auto}
+h1{font-size:22px;font-weight:600;margin:4px 0 2px}
+h2{font-size:16px;font-weight:600;margin:24px 0 10px;color:var(--muted)}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.need{min-height:96px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;cursor:pointer}
+.need .e{font-size:32px;line-height:1}
+.need.urgent{border-color:var(--urgent)}
+.need:disabled{opacity:.5}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:#2b140c;font-weight:600;cursor:pointer;min-height:48px}
+.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+input,select{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#11152a;color:var(--text);min-height:48px}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.seg button{flex:1;border-radius:0;background:transparent;color:var(--text)}
+.seg button.on{background:var(--accent);color:#2b140c}
+.msg{border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center}
+.msg:last-child{border:0}
+.msg .t{flex:1}
+.msg small{color:var(--muted);display:block}
+.msg button{min-height:40px;padding:8px 12px;font-size:14px}
+.edit{display:grid;grid-template-columns:64px 1fr auto auto;gap:8px;align-items:center;margin:8px 0}
+.edit input{min-height:44px;padding:8px}
+.edit .x{background:transparent;color:var(--urgent);border:1px solid var(--line);min-height:44px;padding:0 12px}
+.chk{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.chk input{width:22px;min-height:22px}
+.toast{position:fixed;inset-inline:16px;bottom:24px;background:var(--ok);color:#06281b;padding:14px;border-radius:14px;font-weight:600;text-align:center;display:none;max-width:528px;margin:auto}
+.code{font-family:ui-monospace,monospace;font-size:14px;word-break:break-all;background:#11152a;padding:10px;border-radius:10px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.top button{min-height:40px;padding:8px 12px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+const NTFY = 'https://ntfy.sh';
+
+const T = {
+  ar: {
+    dir:'rtl', app:'نِنّي', tagline:'طلبات البيت بين الأم والأب',
+    setupTitle:'الإعداد مرة واحدة', lang:'اللغة', myName:'اسمك', partnerName:'اسم الطرف الآخر',
+    create:'أُنشئ رمز العائلة (الجهاز الأول)', join:'أنضمّ برمز موجود (الجهاز الثاني)',
+    code:'رمز العائلة', start:'ابدأ', needs:'أحتاج…', edit:'تعديل القائمة', done:'حفظ',
+    add:'+ إضافة طلب', urgent:'عاجل', sent:'أُرسل إلى', onMyWay:'في الطريق 👍',
+    inbox:'آخر الطلبات (12 ساعة)', none:'لا شيء بعد', refresh:'تحديث',
+    duty:'من يسهر الليلة؟', dutyNote:'تنبيهات بكاء الطفل ستذهب إليه فقط (عند تركيب الجهاز).',
+    settings:'الإعدادات', ntfyTitle:'استقبال الطلبات على الهاتف',
+    ntfySteps:'ثبّت تطبيق ntfy، ثم اشترك في هذا الموضوع:', subscribe:'اشترك في ntfy',
+    shareCode:'انسخ هذا الرمز إلى هاتف الطرف الآخر:', copy:'نسخ', copied:'نُسخ',
+    reset:'إعادة الضبط', resetQ:'حذف الإعداد من هذا الهاتف؟', joinFail:'لم أجد إعدادًا لهذا الرمز. تأكّد من الرمز أو أنشئ رمزًا جديدًا.',
+    err:'تعذّر الإرسال. تحقّق من الاتصال.', from:'من', reply:'ردّ'
+  },
+  en: {
+    dir:'ltr', app:'Ninni', tagline:'Home requests between mum and dad',
+    setupTitle:'One-time setup', lang:'Language', myName:'Your name', partnerName:'Partner\'s name',
+    create:'Create a family code (first phone)', join:'Join with a code (second phone)',
+    code:'Family code', start:'Start', needs:'I need…', edit:'Edit list', done:'Save',
+    add:'+ Add a request', urgent:'Urgent', sent:'Sent to', onMyWay:'On my way 👍',
+    inbox:'Latest requests (12 h)', none:'Nothing yet', refresh:'Refresh',
+    duty:'Who is on night shift?', dutyNote:'Baby crying alerts will go only to them (once the device is set up).',
+    settings:'Settings', ntfyTitle:'Receive requests on this phone',
+    ntfySteps:'Install the ntfy app, then subscribe to this topic:', subscribe:'Subscribe in ntfy',
+    shareCode:'Copy this code to your partner\'s phone:', copy:'Copy', copied:'Copied',
+    reset:'Reset', resetQ:'Remove the setup from this phone?', joinFail:'No setup found for this code. Check it, or create a new one.',
+    err:'Could not send. Check the connection.', from:'From', reply:'Reply'
+  }
+};
+
+const DEFAULT_ITEMS = [
+  {e:'🔥', ar:'ماء ساخن', en:'Hot water', u:false},
+  {e:'🍼', ar:'رضّاعة', en:'Bottle', u:false},
+  {e:'🧷', ar:'حفاضات', en:'Diapers', u:false},
+  {e:'💧', ar:'ماء للشرب', en:'Water to drink', u:false},
+  {e:'☕', ar:'شاي أو قهوة', en:'Tea or coffee', u:false},
+  {e:'🍽️', ar:'طعام', en:'Food', u:false},
+  {e:'😴', ar:'خُذ الطفل، أحتاج أن أنام', en:'Take the baby, I need sleep', u:false},
+  {e:'🤲', ar:'تعال ساعدني الآن', en:'Come help me now', u:true}
+];
+
+let S = load();
+let editing = false;
+let inbox = [];
+
+function load(){ try { return JSON.parse(localStorage.getItem('ninni')) } catch(e){ return null } }
+function save(){ try { localStorage.setItem('ninni', JSON.stringify(S)) } catch(e){} }
+const t = () => T[(S && S.lang) || 'ar'];
+const other = () => S.me === 'a' ? 'b' : 'a';
+const topic = r => `${S.code}-${r}`;
+const label = it => it.l || it[S.lang] || it.en;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, bad){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.background = bad ? 'var(--urgent)' : 'var(--ok)';
+  el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(()=> el.style.display='none', 2200);
+}
+
+function randomCode(){
+  const a = new Uint8Array(9); crypto.getRandomValues(a);
+  return 'ninni-' + Array.from(a, b => b.toString(36).padStart(2,'0')).join('').slice(0,16);
+}
+
+async function publish(body){
+  const r = await fetch(NTFY, {method:'POST', body: JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status);
+}
+
+// ---- Shared config (names, list, night shift) via a cached ntfy topic ----
+function cfgOut(){ return {t: Date.now(), names: S.names, items: S.items, duty: S.duty}; }
+async function pushConfig(){
+  S.cfgT = Date.now(); save();
+  try { await publish({topic: topic('cfg'), message: JSON.stringify(cfgOut())}); } catch(e){}
+}
+async function pullConfig(code){
+  const r = await fetch(`${NTFY}/${code}-cfg/json?poll=1&since=all`);
+  if (!r.ok) return null;
+  const lines = (await r.text()).trim().split('\n').filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--){
+    try { const ev = JSON.parse(lines[i]); if (ev.event === 'message') return JSON.parse(ev.message); } catch(e){}
+  }
+  return null;
+}
+async function syncConfig(){
+  const c = await pullConfig(S.code).catch(()=>null);
+  if (c && c.t > (S.cfgT||0)) { S.names = c.names; S.items = c.items; S.duty = c.duty; S.cfgT = c.t; save(); render(); }
+}
+
+// ---- Send a request ----
+async function sendNeed(i, btn){
+  const it = S.items[i];
+  btn.disabled = true; setTimeout(()=> btn.disabled = false, 3000);
+  const me = S.names[S.me], to = S.names[other()];
+  try {
+    await publish({
+      topic: topic(other()),
+      title: `${it.e} ${label(it)}`,
+      message: `${t().from} ${me}`,
+      priority: it.u ? 5 : 4,
+      tags: it.u ? ['rotating_light'] : ['house'],
+      actions: [{action:'http', label: T[S.lang].onMyWay, url: `${NTFY}/${topic(S.me)}`, method:'POST',
+                 body: `👍 ${to}: ${T[S.lang].onMyWay}`, clear: true}]
+    });
+    toast(`${t().sent} ${to} ✓`);
+  } catch(e){ toast(t().err, true); }
+}
+async function reply(){
+  try {
+    await publish({topic: topic(other()), title: `👍 ${S.names[S.me]}`, message: t().onMyWay, priority: 3});
+    toast(`${t().sent} ${S.names[other()]} ✓`);
+  } catch(e){ toast(t().err, true); }
+}
+
+// ---- Inbox: read only when the app is open, no background polling ----
+async function loadInbox(){
+  try {
+    const r = await fetch(`${NTFY}/${topic(S.me)}/json?poll=1&since=12h`);
+    const lines = (await r.text()).trim().split('\n').filter(Boolean);
+    inbox = lines.map(l => { try { return JSON.parse(l) } catch(e){ return null } })
+                 .filter(ev => ev && ev.event === 'message').reverse().slice(0, 15);
+  } catch(e){ inbox = []; }
+  renderInbox();
+}
+function renderInbox(){
+  const box = document.getElementById('inbox'); if (!box) return;
+  if (!inbox.length) { box.innerHTML = `<p class="sub">${t().none}</p>`; return; }
+  box.innerHTML = inbox.map(ev => {
+    const time = new Date(ev.time*1000).toLocaleTimeString(S.lang, {hour:'2-digit', minute:'2-digit'});
+    return `<div class="msg"><div class="t">${esc(ev.title||'')} <small>${esc(ev.message||'')} · ${time}</small></div>
+      <button class="ghost" onclick="reply()">${t().onMyWay}</button></div>`;
+  }).join('');
+}
+
+// ---- Screens ----
+function render(){
+  const app = document.getElementById('app');
+  if (!S || !S.code || !S.names) { return renderSetup(app); }
+  document.documentElement.lang = S.lang; document.documentElement.dir = t().dir;
+  const o = other();
+  app.innerHTML = `
+    <div class="top"><div><h1>${t().app}</h1><p class="sub">${esc(S.names[S.me])} ⇄ ${esc(S.names[o])}</p></div>
+      <button class="ghost" onclick="toggleEdit()">${editing ? t().done : t().edit}</button></div>
+    <h2>${t().needs}</h2>
+    ${editing ? editList() : `<div class="grid">${S.items.map((it,i)=>
+      `<button class="need ${it.u?'urgent':''}" onclick="sendNeed(${i},this)"><span class="e">${esc(it.e)}</span>${esc(label(it))}</button>`).join('')}</div>`}
+    <h2>${t().duty}</h2>
+    <div class="seg">${['a','b'].map(r=>`<button class="${S.duty===r?'on':''}" onclick="setDuty('${r}')">${esc(S.names[r])}</button>`).join('')}</div>
+    <p class="sub" style="margin-top:8px">${t().dutyNote}</p>
+    <div class="top"><h2>${t().inbox}</h2><button class="ghost" style="margin-top:14px" onclick="loadInbox()">${t().refresh}</button></div>
+    <div class="card" id="inbox"><p class="sub">…</p></div>
+    <h2>${t().settings}</h2>
+    <div class="card">
+      <b>${t().ntfyTitle}</b>
+      <p class="sub">${t().ntfySteps}</p>
+      <p class="code">${esc(topic(S.me))}</p>
+      <a class="btn" style="display:block;text-align:center;text-decoration:none" href="ntfy://ntfy.sh/${encodeURIComponent(topic(S.me))}">${t().subscribe}</a>
+      <p class="sub" style="margin-top:14px">${t().shareCode}</p>
+      <div class="row"><p class="code" style="flex:3">${esc(S.code)}</p><button class="ghost" onclick="copyCode()">${t().copy}</button></div>
+      <label>${t().lang}</label>
+      <select onchange="S.lang=this.value;save();render()"><option value="ar" ${S.lang==='ar'?'selected':''}>العربية</option><option value="en" ${S.lang==='en'?'selected':''}>English</option></select>
+      <button class="ghost" style="margin-top:14px;width:100%" onclick="resetAll()">${t().reset}</button>
+    </div>`;
+  renderInbox();
+}
+
+function editList(){
+  return `<div id="ed">${S.items.map((it,i)=>`
+    <div class="edit">
+      <input value="${esc(it.e)}" maxlength="4" onchange="S.items[${i}].e=this.value">
+      <input value="${esc(label(it))}" maxlength="40" onchange="S.items[${i}].l=this.value">
+      <span class="chk"><input type="checkbox" ${it.u?'checked':''} onchange="S.items[${i}].u=this.checked">${t().urgent}</span>
+      <button class="x" onclick="S.items.splice(${i},1);render()">✕</button>
+    </div>`).join('')}
+    <button class="ghost" style="width:100%;margin-top:8px" onclick="S.items.push({e:'⭐',l:'',u:false});render()">${t().add}</button></div>`;
+}
+function toggleEdit(){
+  if (editing) { S.items = S.items.filter(it => (it.l||label(it)).trim()); pushConfig(); }
+  editing = !editing; render();
+}
+function setDuty(r){ S.duty = r; pushConfig(); render(); }
+function copyCode(){ navigator.clipboard && navigator.clipboard.writeText(S.code).then(()=>toast(t().copied)); }
+function resetAll(){ if (confirm(t().resetQ)) { localStorage.removeItem('ninni'); S = null; render(); } }
+
+function renderSetup(app){
+  const lang = (S && S.lang) || 'ar';
+  S = {lang}; document.documentElement.lang = lang; document.documentElement.dir = T[lang].dir;
+  const x = T[lang];
+  app.innerHTML = `
+    <h1>${x.app}</h1><p class="sub">${x.tagline}</p>
+    <div class="card"><b>${x.setupTitle}</b>
+      <label>${x.lang}</label>
+      <select id="sl" onchange="S={lang:this.value};renderSetup(document.getElementById('app'))">
+        <option value="ar" ${lang==='ar'?'selected':''}>العربية</option><option value="en" ${lang==='en'?'selected':''}>English</option></select>
+      <div class="seg" style="margin-top:16px"><button id="mC" class="on" onclick="mode('c')">${x.create}</button><button id="mJ" onclick="mode('j')">${x.join}</button></div>
+      <div id="fC"><label>${x.myName}</label><input id="n1"><label>${x.partnerName}</label><input id="n2"></div>
+      <div id="fJ" class="hide"><label>${x.code}</label><input id="jc" dir="ltr" placeholder="ninni-…"></div>
+      <button style="width:100%;margin-top:18px" onclick="finishSetup()">${x.start}</button>
+    </div>`;
+  window._mode = 'c';
+}
+function mode(m){
+  window._mode = m;
+  document.getElementById('mC').classList.toggle('on', m==='c'); document.getElementById('mJ').classList.toggle('on', m==='j');
+  document.getElementById('fC').classList.toggle('hide', m!=='c'); document.getElementById('fJ').classList.toggle('hide', m!=='j');
+}
+async function finishSetup(){
+  const lang = S.lang;
+  if (window._mode === 'c') {
+    const a = document.getElementById('n1').value.trim(), b = document.getElementById('n2').value.trim();
+    if (!a || !b) return;
+    S = {lang, code: randomCode(), me:'a', names:{a, b}, duty:'a',
+         items: DEFAULT_ITEMS.map(it => ({e: it.e, l: it[lang], u: it.u}))};
+    save(); await pushConfig(); render(); loadInbox();
+  } else {
+    const code = document.getElementById('jc').value.trim();
+    const c = code && await pullConfig(code).catch(()=>null);
+    if (!c) return toast(T[lang].joinFail, true);
+    S = {lang, code, me:'b', names:c.names, items:c.items, duty:c.duty, cfgT:c.t};
+    save(); render(); loadInbox();
+  }
+}
+
+// Refresh only when the app comes back on screen: no timers, no background work.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S && S.code) { syncConfig(); loadInbox(); }
+});
+
+render();
+if (S && S.code) { syncConfig(); loadInbox(); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
