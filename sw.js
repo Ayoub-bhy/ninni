@@ -1,6 +1,6 @@
 // App shell cache: the app opens instantly and uses no data for its own files.
 // Requests to ntfy.sh always go to the network and are never cached.
-const CACHE = 'ninni-v1';
+const CACHE = 'ninni-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {

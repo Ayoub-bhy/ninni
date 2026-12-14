@@ -139,7 +139,9 @@ async function pullConfig(code){
 }
 async function syncConfig(){
   const c = await pullConfig(S.code).catch(()=>null);
-  if (c && c.t > (S.cfgT||0)) { S.names = c.names; S.items = c.items; S.duty = c.duty; S.cfgT = c.t; save(); render(); }
+  // ntfy keeps messages 12 h: if the shared config has expired, this phone republishes its copy.
+  if (!c) { if (S.cfgT) pushConfig(); return; }
+  if (c.t > (S.cfgT||0)) { S.names = c.names; S.items = c.items; S.duty = c.duty; S.cfgT = c.t; save(); render(); }
 }
 
 // ---- Send a request ----
